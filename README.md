@@ -2,7 +2,17 @@
 
 A Chromium extension that gives any webpage a native-feeling side panel. A 44px rail docks permanently at the right edge of the viewport without ever covering page content, and expands into a full side panel for browsing any website inside the browser.
 
-![Screenshot 1](screenshots/screenshot-1.png)
+## Screenshots
+
+![The 44px rail docked at the right edge — page content makes room, nothing is covered](screenshots/screenshot-1.png)
+
+![Dark theme, with a video playing in the side panel](screenshots/screenshot-2.png)
+
+![Light theme: reading an article while searching Google in the side panel](screenshots/screenshot-3.png)
+
+![Theme settings: auto, light, dark, or a custom color](screenshots/screenshot-4.png)
+
+![Drag the rail icons to reorder them](screenshots/screenshot-5.png)
 
 ## Features
 
