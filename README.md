@@ -26,7 +26,7 @@ Sidebarr 是一款專為 Chromium 瀏覽器（Brave / Chrome / Edge）打造的 
   - `clipboard-patch.js` 修復側邊欄 iframe 內 ChatGPT / Gemini / Claude / Perplexity / DeepSeek / Grok 的複製按鈕失效問題。
   - `deepseek-oauth-fix.js` 與 `webNavigation` 攔截機制將 DeepSeek 的 Google OAuth 登入安全導向新分頁完成授權，避免 iframe 404。
   - `iframe-layout-fix` 與 `sidepanel-overflow-fix` 處理窄版側邊欄中的長程式碼區塊與表格溢出。
-- **YouTube Dual-World Ad Cleaner & Quadruple Live Guard**：僅在側邊欄 iframe 內生效的雙世界清理架構（`MAIN` world `youtube-cleaner-main.js` + Isolated world `youtube-adblock.js` + DNR `adblock-rules.json`），內建四重直播特徵偵測（`isLive` 標記、URL 關鍵字、DOM 聊天室／直播徽章、`duration === Infinity`）與串流切片放行，徹底防止直播黑屏轉圈卡死；同時支援 YouTube 全螢幕自動隱藏面板列。
+- **YouTube Dual-World Ad Cleaner & Quadruple Live Guard**：以 `all_frames: true` 運作的雙世界清理架構（`MAIN` world `youtube-cleaner-main.js` + Isolated world `youtube-adblock.js` + DNR `adblock-rules.json`），覆蓋 YouTube 主分頁與側邊欄內嵌播放器；內建四重直播特徵偵測（`isLive` 標記、URL 關鍵字、DOM 聊天室／直播徽章、`duration === Infinity`）與串流切片放行，徹底防止直播黑屏轉圈卡死，同時支援 YouTube 全螢幕自動隱藏面板列。
 - **Productivity & Customization**：一鍵 `+` 加入目前分頁、`<` 快速開啟 Google、拖曳排序、右鍵移除（支援 Toast 復原）、自動／淺色／深色／自訂背景與文字顏色主題，以及預設 `Ctrl/Cmd+Shift+S` 與自訂快捷鍵（內建瀏覽器保留組合衝突檢查）。
 - **Privacy-First Local Storage**：100% 純本地 `chrome.storage.local`（與暫存的 `chrome.storage.session`）運作，不收集、不追蹤、不上傳任何使用者資料。
 
@@ -80,7 +80,7 @@ Sidebarr uses a cross-version-compatible lifecycle design built on a persistent 
 | Permission | Purpose |
 |---|---|
 | `sidePanel` | Open and manage websites inside the browser's native Side Panel |
-| `declarativeNetRequest` | Apply static (`rules.json`, `adblock-rules.json`) and dynamic rules to strip `X-Frame-Options` / `CSP` / `Permissions-Policy` headers for embedding and block ad domains inside the side panel |
+| `declarativeNetRequest` | Apply static (`rules.json`, `adblock-rules.json`) and dynamic rules to strip `X-Frame-Options` / `CSP` / `Permissions-Policy` headers for embedding and block ad domains on supported sites |
 | `storage` | Persist site list, order, theme, and custom shortcuts locally in `chrome.storage.local` (plus ephemeral window state in `chrome.storage.session`) |
 | `tabs` | Read the active tab's URL/title when adding a site, open OAuth flows in a new tab, and broadcast rail visibility per window |
 | `scripting` | Dynamically inject/restore the docked rail on open tabs and assist clipboard fallback execution |
@@ -139,18 +139,14 @@ BraveBar/
 ├── sidepanel-overflow-fix.js/.css # Narrow side panel layout fixes for YouTube / Gemini / Google
 ├── youtube-cleaner-main.js      # MAIN-world YouTube ad cleaner & quadruple live-stream guard
 ├── youtube-adblock.js/.css      # Isolated-world YouTube ad skipper & DOM overlay cleaner
-├── background.js                # Root-loadable built service worker
-├── content.js/.css              # Root-loadable built content rail bundle
-├── sidepanel.html/.js/.css      # Root-loadable built side panel UI
+├── background.js                # Root-loadable vanilla service worker (no-build mode)
+├── content.js/.css              # Root-loadable vanilla content rail (no-build mode)
+├── sidepanel.html/.js/.css      # Root-loadable vanilla side panel UI (no-build mode)
 ├── icons/                       # Extension icons (16 / 48 / 128)
 └── screenshots/                 # Documentation screenshots (screenshot-3.png, screenshot-5.png)
 ```
 
 After running `npm run build`, click **Reload** on your browser's extension management page and refresh open tabs to see changes.
-
-## License
-
-[MIT](LICENSE)
 
 ---
 
