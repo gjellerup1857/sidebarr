@@ -1,34 +1,60 @@
-/* YouTube 廣告隱藏 - 側邊欄專用 (Brave Shields 不適用於 extension iframe) */
+/* YouTube 廣告隱藏 - 側邊欄專用 (Brave Shields 預設不適用於 extension iframe) */
 #masthead-ad,
 #player-ads,
 #google_companion_ad_div,
 #google_companion_ad_div *,
+ytd-ad-slot-renderer,
+yt-ad-layout-renderer,
+ytd-rich-item-renderer:has(ytd-ad-slot-renderer),
+ytd-rich-section-renderer:has(ytd-ad-slot-renderer),
+ytd-reel-video-renderer:has(ytd-ad-slot-renderer),
 .ytd-display-ad-renderer,
 .ytd-ad-slot-renderer,
 .ytd-in-feed-ad-layout-renderer,
+#in-feed-ad,
 .ytd-promoted-sparkles-web-renderer,
+.ytd-promoted-sparkles-text-search-renderer,
+.ytd-promoted-video-renderer,
+.ytd-compact-promoted-video-renderer,
+ytd-compact-promoted-item-renderer,
+ytd-banner-promo-renderer,
+ytd-statement-banner-renderer,
+ytd-brand-video-singleton-renderer,
+ytd-action-companion-ad-renderer,
+yt-mealbar-promo-renderer,
+.ytd-mealbar-promo-renderer,
+ytd-ad-inline-playback-meta-block,
+ytd-merch-shelf-renderer,
+#companion,
+#panels ytd-ads-engagement-panel-content-renderer,
+ytd-engagement-panel-section-list-renderer[target-id="engagement-panel-ads"],
 #contents > ytd-display-ad-renderer,
-#player .ytp-ad-module,
-.ytp-ad-player-overlay,
 .ytp-ad-overlay-container,
 .ytp-ad-image-overlay,
-.video-ads,
-.ytp-ad-text,
-.ytp-ad-skip-button-container,
+.ytp-ad-text-overlay,
+.ytp-ad-preview-container,
+.ytp-ad-player-overlay-flyout-cta,
+.ytp-ad-action-interstitial,
+.ytp-pause-overlay,
+.ytp-ad-survey,
+.ytp-ad-survey-player-overlay,
 .ad-showing .ytp-ad-message-container,
-.ad-interrupting {
+.ytp-ad-progress,
+.ytp-ad-progress-list,
+ytd-enforcement-message-view-model,
+tp-yt-paper-dialog:has(ytd-enforcement-message-view-model),
+ytd-popup-container:has(ytd-enforcement-message-view-model) {
   display: none !important;
   visibility: hidden !important;
   height: 0 !important;
   pointer-events: none !important;
 }
 
-/* 當廣告播放時，僅隱藏廣告遮罩，不隱藏主影片（避免全黑） */
-
-/* 隱藏首頁與搜尋結果中的廣告 */
-ytd-ad-slot-renderer,
-ytd-display-ad-renderer,
-ytd-promoted-video-renderer,
-ytd-compact-promoted-video-renderer {
-  display: none !important;
+/* 確保跳過按鈕容器可見並可互動，避免 offsetParent 為 null 導致自動點擊判定失效 */
+.ytp-ad-skip-button-container,
+.ytp-ad-skip-button-slot,
+.ytp-ad-skip-button,
+.ytp-skip-ad-button,
+.ytp-ad-skip-button-modern {
+  pointer-events: auto !important;
 }

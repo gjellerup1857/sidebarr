@@ -1,0 +1,41 @@
+{
+  "name": "bravebar",
+  "version": "1.0.0",
+  "description": "Manifest V3 Chromium side panel extension (Brave/Chrome/Edge) built with Preact & Shadow DOM — 44px docked rail with edge tuck-in, DNR site embedding, AI/YouTube optimizations, and zero-leak close teardown.",
+  "main": "background.js",
+  "type": "module",
+  "scripts": {
+    "build": "node build.js",
+    "dev": "node build.js --watch",
+    "test": "node test-verify.js"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/gjellerup1857/sidebarr.git"
+  },
+  "keywords": [
+    "browser-extension",
+    "chrome-extension",
+    "brave",
+    "chromium",
+    "side-panel",
+    "sidebar",
+    "manifest-v3",
+    "preact",
+    "shadow-dom"
+  ],
+  "author": "",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/gjellerup1857/sidebarr/issues"
+  },
+  "homepage": "https://github.com/gjellerup1857/sidebarr#readme",
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "preact": "^11.0.1",
+    "vite": "^8.3.5"
+  },
+  "dependencies": {
+    "@preact/signals": "^2.11.3"
+  }
+}

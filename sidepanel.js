@@ -115,11 +115,47 @@ const shortcutLink = document.getElementById('shortcut-link');
 let shortcut = '';
 let recording = false;
 
+// 物理斷電與多媒體執行緒徹底釋放（WebRTC / AudioContext / MSE 解碼）
+function shutdownMediaStreams() {
+  try {
+    if (siteFrame) {
+      siteFrame.src = 'about:blank';
+    }
+    const iframes = document.querySelectorAll('iframe');
+    iframes.forEach((frame) => {
+      try { frame.src = 'about:blank'; } catch (e) {}
+    });
+  } catch (e) {}
+}
+
+window.addEventListener('beforeunload', shutdownMediaStreams);
+window.addEventListener('pagehide', shutdownMediaStreams);
+
+let panelPort = null;
+try {
+  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.connect) {
+    panelPort = chrome.runtime.connect({ name: 'sbx-sidepanel' });
+  }
+} catch (e) {}
+
+try {
+  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onMessage) {
+    chrome.runtime.onMessage.addListener((msg) => {
+      if (msg && msg.type === 'closeSidePanel') {
+        shutdownMediaStreams();
+        if (typeof window !== 'undefined' && window.close) {
+          window.close();
+        }
+      }
+    });
+  }
+} catch (e) {}
+
 async function init() {
   try {
     const win = await chrome.windows.getCurrent();
     winId = win ? win.id : null;
-  } catch (e) {}
+  } catch (e) { }
   try {
     const res = await chrome.storage.local.get(['sites', 'activeSiteId', 'theme', 'customColor', 'customTextColor', 'shortcut']);
     sites = toSites(res.sites);
@@ -128,7 +164,7 @@ async function init() {
     customColor = res.customColor || '#f2f3f5';
     customTextColor = res.customTextColor || '';
     shortcut = res.shortcut || '';
-  } catch (e) {}
+  } catch (e) { }
   renderRail();
   renderThemeOptions();
   applyTheme();
@@ -151,60 +187,60 @@ function resolveFaviconSrc(site) {
     if (site.url && !site.url.startsWith('chrome-extension://')) {
       src = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(new URL(site.url).hostname) + '&sz=64';
     }
-  } catch (e) {}
+  } catch (e) { }
   return src;
 }
 
 function createSiteButton(site) {
-    const btn = document.createElement('button');
-    btn.className = 'site-btn' + (activeSiteId === site.id ? ' active' : '');
-    btn.title = site.name;
-    btn.draggable = true;
-    const img = document.createElement('img');
-    img.alt = '';
-    img.loading = 'lazy';
-    img.decoding = 'async';
-    img.src = site.favicon || DEFAULT_FAVICON;
-    img.addEventListener('load', () => {
-      if (img.dataset.fb) faviconCache.set(site.url, img.currentSrc || img.src);
-    });
-    img.addEventListener('error', () => {
-      if (!img.dataset.fb) {
-        img.dataset.fb = '1';
-        img.src = resolveFaviconSrc(site);
-      } else {
-        faviconCache.set(site.url, DEFAULT_FAVICON);
-        img.src = DEFAULT_FAVICON;
-      }
-    });
-    btn.appendChild(img);
-    btn.addEventListener('click', () => toggleSite(site.id));
-    btn.addEventListener('contextmenu', (e) => {
-      e.preventDefault();
-      removeSite(site.id);
-    });
-    btn.addEventListener('dragstart', () => {
-      dragId = site.id;
-      btn.classList.add('dragging');
-    });
-    btn.addEventListener('dragend', clearDrag);
-    btn.addEventListener('dragover', (e) => {
-      e.preventDefault();
-      if (!dragId || dragId === site.id) return;
-      const after = e.clientY > btn.getBoundingClientRect().top + btn.offsetHeight / 2;
-      btn.classList.toggle('drop-before', !after);
-      btn.classList.toggle('drop-after', after);
-    });
-    btn.addEventListener('dragleave', () => {
-      btn.classList.remove('drop-before', 'drop-after');
-    });
-    btn.addEventListener('drop', (e) => {
-      e.preventDefault();
-      if (!dragId || dragId === site.id) return;
-      const after = e.clientY > btn.getBoundingClientRect().top + btn.offsetHeight / 2;
-      reorderSite(dragId, site.id, after);
-    });
-    return btn;
+  const btn = document.createElement('button');
+  btn.className = 'site-btn' + (activeSiteId === site.id ? ' active' : '');
+  btn.title = site.name;
+  btn.draggable = true;
+  const img = document.createElement('img');
+  img.alt = '';
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  img.src = site.favicon || DEFAULT_FAVICON;
+  img.addEventListener('load', () => {
+    if (img.dataset.fb) faviconCache.set(site.url, img.currentSrc || img.src);
+  });
+  img.addEventListener('error', () => {
+    if (!img.dataset.fb) {
+      img.dataset.fb = '1';
+      img.src = resolveFaviconSrc(site);
+    } else {
+      faviconCache.set(site.url, DEFAULT_FAVICON);
+      img.src = DEFAULT_FAVICON;
+    }
+  });
+  btn.appendChild(img);
+  btn.addEventListener('click', () => toggleSite(site.id));
+  btn.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    removeSite(site.id);
+  });
+  btn.addEventListener('dragstart', () => {
+    dragId = site.id;
+    btn.classList.add('dragging');
+  });
+  btn.addEventListener('dragend', clearDrag);
+  btn.addEventListener('dragover', (e) => {
+    e.preventDefault();
+    if (!dragId || dragId === site.id) return;
+    const after = e.clientY > btn.getBoundingClientRect().top + btn.offsetHeight / 2;
+    btn.classList.toggle('drop-before', !after);
+    btn.classList.toggle('drop-after', after);
+  });
+  btn.addEventListener('dragleave', () => {
+    btn.classList.remove('drop-before', 'drop-after');
+  });
+  btn.addEventListener('drop', (e) => {
+    e.preventDefault();
+    if (!dragId || dragId === site.id) return;
+    const after = e.clientY > btn.getBoundingClientRect().top + btn.offsetHeight / 2;
+    reorderSite(dragId, site.id, after);
+  });
+  return btn;
 }
 
 function renderRail() {
@@ -267,7 +303,11 @@ siteList.addEventListener('drop', (e) => {
 
 async function toggleSite(id) {
   if (activeSiteId === id) {
-    await chrome.runtime.sendMessage({ type: 'closeSite', windowId: winId }).catch(() => {});
+    shutdownMediaStreams();
+    await chrome.runtime.sendMessage({ type: 'closeSite', windowId: winId }).catch(() => { });
+    if (typeof window !== 'undefined' && window.close) {
+      window.close();
+    }
     return;
   }
   const site = sites.find((s) => s.id === id);
@@ -291,7 +331,7 @@ if (openExternalBtn) {
   openExternalBtn.addEventListener('click', () => {
     const site = sites.find((s) => s.id === activeSiteId);
     const url = site ? site.url : null;
-    if (url) chrome.tabs.create({ url }).catch(() => {});
+    if (url) chrome.tabs.create({ url }).catch(() => { });
   });
 }
 function isExtensionUrl(url) {
@@ -310,7 +350,7 @@ function isGoogleOAuthUrl(url) {
 // 攔截 Google OAuth 在 iframe 內的跳轉，改由新分頁開啟以避免 404 與 X-Frame 阻擋
 function handleOAuthNavigation(url) {
   if (isGoogleOAuthUrl(url)) {
-    chrome.tabs.create({ url }).catch(() => {});
+    chrome.tabs.create({ url }).catch(() => { });
     return true;
   }
   return false;
@@ -324,6 +364,10 @@ async function loadFrame(siteId) {
   activeSiteId = siteId;
   emptyState.classList.add('hidden');
   hideEmbedError();
+  // 記憶體徹底釋放：切換站點前先同步銷毀舊 iframe 的 src，終止背景 WebRTC / AudioContext / 解碼執行緒
+  if (siteFrame.src && siteFrame.src !== 'about:blank' && siteFrame.src !== site.url) {
+    try { siteFrame.src = 'about:blank'; } catch (e) {}
+  }
   // chrome-extension 頁面嘗試直接嵌入，若對方未宣告 web_accessible_resources 會被瀏覽器阻擋，顯示備援提示
   if (isExtensionUrl(site.url)) {
     // 先嘗試載入，3 秒後若仍無法存取則顯示錯誤（跨擴充功能限制）
@@ -358,6 +402,9 @@ function loadGoogle() {
   activeSiteId = 'google';
   emptyState.classList.add('hidden');
   hideEmbedError();
+  if (siteFrame.src && siteFrame.src !== 'about:blank' && siteFrame.src !== GOOGLE_URL) {
+    try { siteFrame.src = 'about:blank'; } catch (e) {}
+  }
   if (siteFrame.src !== GOOGLE_URL) {
     loadingBar.classList.remove('hidden');
     siteFrame.src = GOOGLE_URL;
@@ -367,7 +414,7 @@ function loadGoogle() {
 
 function showEmpty() {
   activeSiteId = null;
-  siteFrame.src = '';
+  shutdownMediaStreams();
   hideEmbedError();
   emptyState.classList.remove('hidden');
   renderRail();
@@ -387,7 +434,7 @@ async function removeSite(siteId) {
 async function saveSites() {
   try {
     await chrome.storage.local.set({ sites });
-  } catch (e) {}
+  } catch (e) { }
 }
 
 addBtn.addEventListener('click', async () => {
@@ -403,18 +450,21 @@ addBtn.addEventListener('click', async () => {
   }
   sites.unshift(site);
   await saveSites();
-  chrome.runtime.sendMessage({ type: 'addDynamicRule', url: site.url }).catch(() => {});
+  chrome.runtime.sendMessage({ type: 'addDynamicRule', url: site.url }).catch(() => { });
   renderRail();
   toast('已加入：「' + site.name + '」');
 });
 
-closePanelBtn.addEventListener('click', () => {
+function executeSmoothClose() {
   chrome.runtime.sendMessage({ type: 'closeSite', windowId: winId }).catch(() => {});
-});
+  if (typeof window !== 'undefined' && window.close) {
+    window.close();
+  }
+  setTimeout(shutdownMediaStreams, 16);
+}
 
-collapseBtn.addEventListener('click', () => {
-  chrome.runtime.sendMessage({ type: 'closeSite', windowId: winId }).catch(() => {});
-});
+closePanelBtn.addEventListener('click', executeSmoothClose);
+collapseBtn.addEventListener('click', executeSmoothClose);
 
 gearBtn.addEventListener('click', () => {
   if (settingsEl.classList.contains('show')) {
@@ -426,7 +476,7 @@ gearBtn.addEventListener('click', () => {
 
 document.addEventListener('click', (e) => {
   if (settingsEl.classList.contains('show') &&
-      !settingsEl.contains(e.target) && !gearBtn.contains(e.target)) {
+    !settingsEl.contains(e.target) && !gearBtn.contains(e.target)) {
     settingsEl.classList.remove('show');
     gearBtn.classList.remove('on');
     stopRecording();
@@ -436,7 +486,7 @@ document.addEventListener('click', (e) => {
 settingsEl.querySelectorAll('.opt').forEach((btn) => {
   btn.addEventListener('click', async () => {
     theme = btn.dataset.theme;
-    await chrome.storage.local.set({ theme }).catch(() => {});
+    await chrome.storage.local.set({ theme }).catch(() => { });
     renderThemeOptions();
     applyTheme();
   });
@@ -445,7 +495,7 @@ settingsEl.querySelectorAll('.opt').forEach((btn) => {
 colorInput.addEventListener('input', async () => {
   customColor = colorInput.value;
   theme = 'custom';
-  await chrome.storage.local.set({ theme, customColor }).catch(() => {});
+  await chrome.storage.local.set({ theme, customColor }).catch(() => { });
   renderThemeOptions();
   applyTheme();
 });
@@ -454,7 +504,7 @@ colorInput.closest('.custom').addEventListener('click', async (e) => {
   if (e.target === colorInput) return;
   if (theme !== 'custom') {
     theme = 'custom';
-    await chrome.storage.local.set({ theme }).catch(() => {});
+    await chrome.storage.local.set({ theme }).catch(() => { });
     renderThemeOptions();
     applyTheme();
   }
@@ -463,7 +513,7 @@ colorInput.closest('.custom').addEventListener('click', async (e) => {
 if (textColorInput) {
   textColorInput.addEventListener('input', async () => {
     customTextColor = textColorInput.value;
-    await chrome.storage.local.set({ customTextColor }).catch(() => {});
+    await chrome.storage.local.set({ customTextColor }).catch(() => { });
     renderThemeOptions();
     applyTheme();
   });
@@ -479,7 +529,7 @@ if (textColorInput) {
 if (resetTextBtn) {
   resetTextBtn.addEventListener('click', async () => {
     customTextColor = '';
-    await chrome.storage.local.set({ customTextColor: '' }).catch(() => {});
+    await chrome.storage.local.set({ customTextColor: '' }).catch(() => { });
     renderThemeOptions();
     applyTheme();
     toast('已重設文字顏色為自動');
@@ -523,12 +573,12 @@ async function applyTheme() {
   document.documentElement.style.setProperty('--sb-hover', mix(bg, dark ? '#ffffff' : '#000000', dark ? 0.10 : 0.08));
   document.documentElement.style.setProperty('--sb-border', mix(bg, dark ? '#ffffff' : '#000000', 0.28));
   if (theme !== 'custom') {
-    try { colorInput.value = bg; } catch (e) {}
+    try { colorInput.value = bg; } catch (e) { }
   } else {
-    try { colorInput.value = customColor; } catch (e) {}
+    try { colorInput.value = customColor; } catch (e) { }
   }
   if (textColorInput) {
-    try { textColorInput.value = isValidTextHex ? customTextColor : autoText; } catch (e) {}
+    try { textColorInput.value = isValidTextHex ? customTextColor : autoText; } catch (e) { }
   }
 }
 
@@ -562,7 +612,7 @@ async function initShortcut() {
     } else {
       shortcutHint.textContent = '預設快捷鍵未指派（可能與其他擴充功能衝突），自訂快捷鍵僅在網頁有效';
     }
-  } catch (e) {}
+  } catch (e) { }
 }
 
 shortcutInput.addEventListener('click', () => {
@@ -572,13 +622,13 @@ shortcutInput.addEventListener('click', () => {
 
 shortcutClear.addEventListener('click', async () => {
   shortcut = '';
-  await chrome.storage.local.set({ shortcut: '' }).catch(() => {});
+  await chrome.storage.local.set({ shortcut: '' }).catch(() => { });
   stopRecording();
   toast('已清除快捷鍵');
 });
 
 shortcutLink.addEventListener('click', () => {
-  chrome.runtime.sendMessage({ type: 'openShortcutsPage' }).catch(() => {});
+  chrome.runtime.sendMessage({ type: 'openShortcutsPage' }).catch(() => { });
 });
 
 window.addEventListener('keydown', (e) => {
@@ -596,7 +646,7 @@ window.addEventListener('keydown', (e) => {
       return;
     }
     shortcut = combo;
-    chrome.storage.local.set({ shortcut }).catch(() => {});
+    chrome.storage.local.set({ shortcut }).catch(() => { });
     stopRecording();
     toast('快捷鍵已設定：' + combo);
     return;
@@ -605,14 +655,14 @@ window.addEventListener('keydown', (e) => {
   const combo = comboFromEvent(e);
   if (combo !== shortcut) return;
   e.preventDefault();
-  chrome.runtime.sendMessage({ type: 'togglePanel', windowId: winId }).catch(() => {});
+  chrome.runtime.sendMessage({ type: 'togglePanel', windowId: winId }).catch(() => { });
 });
 
 async function getBrowserThemeColor() {
   try {
     const res = await chrome.runtime.sendMessage({ type: 'getThemeColor' });
     if (res && res.color) return res.color;
-  } catch (e) {}
+  } catch (e) { }
   return null;
 }
 
@@ -666,10 +716,10 @@ function updateSpFullscreenState() {
 (function setupClipboardFallback() {
   try {
     if (navigator.permissions && navigator.permissions.query) {
-      navigator.permissions.query({ name: 'clipboard-write' }).catch(() => {});
-      navigator.permissions.query({ name: 'clipboard-read' }).catch(() => {});
+      navigator.permissions.query({ name: 'clipboard-write' }).catch(() => { });
+      navigator.permissions.query({ name: 'clipboard-read' }).catch(() => { });
     }
-  } catch (e) {}
+  } catch (e) { }
 
   window.addEventListener('message', async (event) => {
     if (!event.data || event.data.type !== 'sbx-copy') return;
@@ -725,7 +775,7 @@ function updateSpFullscreenState() {
         return true;
       }
     });
-  } catch (e) {}
+  } catch (e) { }
 
   siteFrame.addEventListener('load', () => {
     setTimeout(() => {
@@ -736,11 +786,11 @@ function updateSpFullscreenState() {
         win.navigator.clipboard.writeText = async (text) => {
           try { return await orig(text); } catch (e) {
             try { await navigator.clipboard.writeText(text); return; } catch (e2) {
-              const ta = document.createElement('textarea'); ta.value = text; ta.style.position='fixed'; ta.style.left='-9999px'; document.body.appendChild(ta); ta.select(); const ok=document.execCommand('copy'); ta.remove(); if(!ok) throw e2; return;
+              const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px'; document.body.appendChild(ta); ta.select(); const ok = document.execCommand('copy'); ta.remove(); if (!ok) throw e2; return;
             }
           }
         };
-      } catch (e) {}
+      } catch (e) { }
     }, 900);
   });
 })();
@@ -765,7 +815,7 @@ siteFrame.addEventListener('load', () => {
         saveSites();
       }
     }
-  } catch (e) {}
+  } catch (e) { }
   const site = sites.find((s) => s.id === activeSiteId);
   if (site && isExtensionUrl(site.url)) {
     try {
@@ -793,7 +843,7 @@ siteFrame.addEventListener('load', () => {
         try {
           const doc = siteFrame.contentDocument;
           if (doc && doc.body && /ERR_BLOCKED/i.test(doc.body.innerText)) showEmbedError(site.url);
-        } catch (_) {}
+        } catch (_) { }
       }, 800);
     }
   } else {
@@ -804,9 +854,9 @@ siteFrame.addEventListener('load', () => {
     const href = siteFrame.contentWindow.location.href;
     if (href && href.includes('accounts.google.com') && href.includes('404')) {
       toast('Google 登入請在新分頁完成，已為您開啟');
-      chrome.tabs.create({ url: href }).catch(() => {});
+      chrome.tabs.create({ url: href }).catch(() => { });
     }
-  } catch (e) {}
+  } catch (e) { }
 });
 siteFrame.addEventListener('error', () => {
   loadingBar.classList.add('hidden');
@@ -848,7 +898,7 @@ chrome.storage.onChanged.addListener((changes, area) => {
       renderShortcut();
       initShortcut();
     }
-  } catch (e) {}
+  } catch (e) { }
 });
 
 init();

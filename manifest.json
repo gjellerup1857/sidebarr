@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Sidebarr 瀏覽器側邊欄工具",
-  "version": "2026.0.40",
+  "version": "2026.0.49",
   "description": "頁面內建常駐面板列，一鍵加入常用網站並在側邊欄開啟，面板列永遠停靠瀏覽器最右側",
   "permissions": [
     "storage",
@@ -12,11 +12,11 @@
     "clipboardWrite",
     "clipboardRead",
     "cookies",
-    "webNavigation"
+    "webNavigation",
+    "favicon"
   ],
   "host_permissions": [
     "<all_urls>",
-    "chrome-extension://*/*",
     "*://*.google.com/*",
     "*://accounts.google.com/*",
     "*://*.deepseek.com/*"
@@ -111,12 +111,28 @@
         "*://youtube-nocookie.com/*"
       ],
       "js": [
+        "youtube-cleaner-main.js"
+      ],
+      "world": "MAIN",
+      "all_frames": true,
+      "match_about_blank": true,
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "*://*.youtube.com/*",
+        "*://youtube.com/*",
+        "*://*.youtube-nocookie.com/*",
+        "*://youtube-nocookie.com/*"
+      ],
+      "js": [
         "youtube-adblock.js"
       ],
       "css": [
         "youtube-adblock.css"
       ],
       "all_frames": true,
+      "match_about_blank": true,
       "run_at": "document_start"
     },
     {
@@ -139,6 +155,7 @@
         "sidepanel-overflow-fix.css"
       ],
       "all_frames": true,
+      "match_about_blank": true,
       "run_at": "document_idle"
     }
   ],
@@ -171,5 +188,16 @@
     "16": "icons/icon16.png",
     "48": "icons/icon48.png",
     "128": "icons/icon128.png"
-  }
+  },
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "content.css",
+        "_favicon/*"
+      ],
+      "matches": [
+        "<all_urls>"
+      ]
+    }
+  ]
 }

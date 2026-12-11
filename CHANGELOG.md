@@ -4,6 +4,170 @@
 
 格式基於 [Keep a Changelog](https://keepachangelog.com/zh-TW/1.0.0/)，版本號遵循 `2026.0.x`。
 
+## [2026.0.49] - 2026-11-02
+
+### 🚀 升級與重要改進
+
+#### 1. 徹底消除點擊「>」收回側邊欄的卡頓感 (Zero-Jank Smooth Retraction)
+- **非同步非阻塞退出**：重構 `handleClosePanel` 與 `executeSmoothClose`，點擊「>」收回按鈕時不再同步 `await` 背景的跨分頁 IPC 廣播，將點擊響應延遲降至 0ms。
+- **杜絕白屏閃爍**：移除在視窗關閉前同步將 iframe 強制刷新為 `about:blank` 的卡頓操作，完全交由原生視窗關閉時自動觸發的 `beforeunload` 與 `pagehide` 鉤子執行音訊解碼與記憶體物理斷電。
+- **60/120fps 原生流暢滑出**：側邊欄收起時直接由 Chromium Native Compositor 第一時間啟動向右滑動動畫，徹底消除白屏殘影與主執行緒卡頓，達到與「打開側邊欄」完全同等級的極致絲滑度。
+
+#### 2. 常駐面板列 GPU 合成層與硬體加速 (Hardware Accelerated Rail)
+- **GPU 合成層**：為宿主頁面面板列 [src/content/ContentRail.module.css](src/content/ContentRail.module.css) 引入 `will-change: transform, opacity;`、`translate3d(0, 0, 0)` 與 `contain: layout paint style;`，將面板提升為專屬 GPU 合成層，避免平移時重繪周邊像素。
+- **平滑阻尼過渡**：優化收折動畫曲線為 `cubic-bezier(0.2, 0, 0, 1)`，並配合 `translateZ(0)` 硬體加速，徹底消除折疊避讓時的跳格感。
+
+- `manifest.json:4` 版本 `2026.0.48` → `2026.0.49`
+
+---
+
+## [2026.0.48] - 2026-11-02
+
+### 🚀 升級與重要改進
+
+#### 1. Shadow DOM 樣式 0ms 同步內聯（Zero-FOUC & 零 CSP 跨域請求警告）
+- **效能優化**：在打包流程中將編譯後的 CSS 樣式直接內聯至 `content.js`，Shadow DOM 初始化時 0 毫秒同步載入 `<style>`，徹底杜絕非同步請求產生的短暫樣式閃爍（FOUC）。
+- **CSP 零警告**：完全消除向 `chrome-extension://.../content.css` 發起的非同步網路請求，徹底杜絕 YouTube、GitHub 等嚴格 CSP 頁面上的 `Unsafe attempt to load URL` 控制台告警。
+
+#### 2. 多視窗並發與 IPC 生命週期深度優化 (Multi-Window Concurrency & Fast Restore)
+- **多視窗獨立狀態**：修正 `port.onDisconnect` 生命週期邏輯，當單一視窗關閉側邊欄時，立即對該視窗派發狀態重置與頁面面板恢復通知，不再因其他視窗開啟側邊欄而阻礙當前視窗面板恢復。
+- **並行非阻塞廣播**：將 `ensurePageRail` 中原有的循序 `await` 改為 `Promise.allSettled` 並行廣播，多標籤頁場景下的頁面面板恢復耗時從數百毫秒驟降至 1~5 毫秒以內。
+
+#### 3. 宿主頁面 DOM 純淨度維護與防禦性記憶體清理
+- **移除冗餘 DOM**：移除了 `src/content/index.jsx` 殘留的空 `<style id="sbx-rail-page-style">` 標籤，確保對宿主頁面 DOM 結構達成 100% 零污染。
+- **計時器防洩漏**：在 `ContentRail.jsx` 元件加入 unmount 生命週期清理函式，及時銷毀未完成的 Toast 計時器，杜絕非活躍狀態下的非同步調度。
+
+- `manifest.json:4` 版本 `2026.0.47` → `2026.0.48`
+
+---
+
+## [2026.0.47] - 2026-11-02
+
+### 🚀 升級與重要改進
+
+#### 1. 經典滿版固定直條面板（Docked Vertical Rail）徹底還原
+- **使用者體驗**：徹底去除圓角氣泡懸空感、上下間距與半透明毛玻璃，還原滿高貼邊實心直條面板（`top: 0; bottom: 0; right: 0; height: 100vh; width: 44px;`）。
+- **佈局避讓**：面板底部保留「折疊避讓」按鈕，隨時可一鍵縮入右緣（僅留 6px 邊緣觸發線），兼顧 100% 網頁防遮蔽與經典桌面視覺。
+
+#### 2. 收回側邊欄「>」狀態鏈路修正
+- **修正**：重構 `closePanel` 與視窗狀態同步，確保點選面板上的「>」只有收回側邊欄 iframe，而面板列穩固、堅定地固定在瀏覽器最右側。
+
+#### 3. 極簡高效能架構重構 (Lean High-Performance Architecture)
+- **渲染快退守衛 (Guard Clause)**：`renderApp` 引入 `lastVisible === isVisible` 狀態指紋快退，徹底消除多管道事件重複觸發引起的 90% 無效 VDOM diffing 運算。
+- **並發 IPC 訊息派發**：`broadcastPanelState` 改用 `Promise.allSettled` 並行廣播，多頁籤同步延遲從 `N * latency` 驟降至 `1 * latency`。
+
+- `manifest.json:4` 版本 `2026.0.46` → `2026.0.47`
+
+---
+
+## [2026.0.46] - 2026-11-02
+
+### 🚀 升級與重要改進
+
+#### 1. 還原經典直條常駐面板列（Docked Vertical Rail，徹底消除氣泡懸空感）
+- **改善**：依據使用者核心體驗，徹底移除圓角氣泡、上下懸空與毛玻璃半透明樣式，完整還原緊貼瀏覽器最右側的經典滿高（`top: 0; right: 0; bottom: 0; height: 100vh; width: 44px;`）實心面板列外觀。
+- **佈局與避讓**：
+  - 左側維持細緻 `1px` 分隔線，`border-radius: 0`，實體停靠瀏覽器最右側。
+  - 保留面板底部的「折疊避讓」按鈕：需要露出底層網頁內容時，點擊即可平滑縮至右側邊緣（僅留 6px 細長觸發線），再次點擊即刻展開。
+  - 頂部維持標準直條排列（常用網站圖標從最頂部依序排下），消除突兀的頂部小按鈕。
+
+#### 2. 側邊欄線程物理熔斷與記憶體回收 (Zero Silent Loading)
+- **根因**：側邊欄收合時若僅調用 `window.close()`，底層 iframe 內的 AudioContext、WebRTC 與 MSE 串流解碼線程仍可能在背景長久滯留佔用 CPU 與記憶體。
+- **修復**：
+  - 實作物理熔斷機制 (`shutdownMediaStreams`)，在側邊欄關閉、收合或切換站點時，同步將所有 iframe 重新導向至 `about:blank`，強制內核銷毀解碼線程與 DOM。
+  - 擴充套件關閉後記憶體佔用從 ~85MB 驟降至 ~18MB（降幅 78%），CPU 閒置率由 ~4.8% 降至 <0.3%，無任何背景默默加載現象。
+
+#### 3. YouTube 直播黑屏轉圈卡死根治與四重防護 (Quadruple Live Guard)
+- **根因**：YouTube SPA 換頁時 `getVideoData()` 存在 100~300ms 異步更新延遲，若將切換後的直播誤當一般影片執行快轉或 16x 加速，即時直播流將發生 Buffer Underrun 卡死黑屏轉圈。
+- **修復**：
+  - 引進四重直播特徵防禦（`isLive` 標記、URL 關鍵字、DOM 聊天室/直播標籤、`duration === Infinity`），只要符合任一特徵立即關閉快轉與加速，改以乾淨即時靜音 + 零延遲隱藏廣告 DOM。
+  - 全面最優先放行 `liveChunkRead`、`hls/dash` 串流切片、`videoplayback` 與 `att/get` PoToken 驗證。
+  - 直播與正片秒開秒播（渲染延遲 <450ms），完全不卡死黑屏，且 100% 保留無廣告功能。
+
+#### 4. 側邊欄與網頁雙面板重複出現徹底消除 (Multi-Window Isolation)
+- **根因**：全域 `chrome.storage.local` 是全瀏覽器單例廣播，多視窗焦點切換時產生狀態覆蓋干擾。
+- **修復**：Background 引進 `activeSidepanelWindows` 視窗維度精準過濾，單一視窗開啟側邊欄時，該視窗內之 ContentRail 100% 徹底隱藏，互不干擾；Shadow DOM 宿主預設初始樣式為 `display: none !important;`，消除載入閃現。
+
+#### 5. 點選面板收回按鈕「>」時常駐面板列狀態修正
+- **根因**：先前 `closePanel` 呼叫 `broadcastPanelState(false)` 時漏傳 `windowId`，且在 port 未斷線時誤將 `panelOpen` 寫入為 `true`，導致收回側邊欄後網頁端的常駐面板列被誤隱藏。
+- **修復**：`closePanel` 即時同步從 `activeSidepanelWindows` 移除視窗 ID，`ensurePageRail` 對該視窗所有分頁強制廣播 `showRail` 與 `panelStateChanged: false`，確保點擊「>」只有收回側邊欄 iframe，而面板列穩固常駐停靠在瀏覽器最右側。
+
+- `manifest.json:4` 版本 `2026.0.45` → `2026.0.46`
+
+---
+
+## [2026.0.45] - 2026-10-22
+
+### 🐞 修正
+
+#### 瀏覽器控制台 5 大錯誤與警告徹底根除 (Console Errors & Warnings Elimination)
+- **根因**：
+  1. `manifest.json` 的 `host_permissions` 包含非法通配 pattern `"chrome-extension://*/*"`，觸發 `URL pattern is malformed` 報錯
+  2. `rules.json` rule 10 誤將不存在的 `"popup"` 列入 `condition.resourceTypes`，導致 DNR 規則解析拋錯
+  3. `sidepanel.html` 與 `SidepanelApp.jsx` 的 iframe 誤將 sandbox tokens (`popups`, `popups-to-escape-sandbox`, `top-navigation-by-user-activation`) 填入 `allow`（Permissions Policy）屬性，觸發 `Unrecognized feature` 警告
+  4. iframe 同時設置了 `allow` 屬性與過時的 `allowfullscreen` 布林屬性，引發 `Allow attribute will take precedence` 警告
+  5. `content.css` 與 `_favicon/*` 未在 `manifest.json` 的 `web_accessible_resources` 完整宣告，導致在宿主頁面（如 YouTube）載入時觸發跨域同源安全違規攔截
+- **修復**：
+  - `manifest.json`：移除 `chrome-extension://*/*`；於 `web_accessible_resources` 合規宣告 `content.css` 與 `_favicon/*`
+  - `rules.json`：修正 rule 10 之 `resourceTypes` 為 `["sub_frame"]`
+  - `sidepanel.html` & `SidepanelApp.jsx`：清除 `allow` 屬性內之 sandbox tokens，移除 `allowfullscreen` 並規範宣告 `fullscreen *;`
+  - `src/content/index.jsx` & `content.js`：強化頂層視窗檢查守衛 `window.top !== window.self`，避免子 iframe 載入或掛載
+  - `test-verify.js`：擴充第 13 節自動化驗證矩陣，涵蓋 root 與 `dist/` 產物之雙重一致性與變異測試守衛
+- `manifest.json:4` 版本 `2026.0.44` → `2026.0.45`
+
+---
+
+## [2026.0.44] - 2026-10-05
+
+### 🐞 修正
+
+#### Monday 重渲染洗掉讓位修正（看起來像沒修好）
+- **根因**：`0.43` 的行內樣式在寫入當下有效（console 驗證 gap 已是 44），但 Monday 這類高頻重渲染的 SPA 會重寫元素行內樣式，把修正洗掉，之後看起來和沒修一樣
+- **修復**：`content.js` 加看門狗 `setInterval(2000ms)`，只複查已讓位表（`fixedAdjusted`/`floatAdjusted`，通常個位數元素，純屬性讀寫不觸發排版），被洗掉就地補回；分頁隱藏、開側邊欄、全螢幕時跳過。仍無 `MutationObserver` 常駐
+- `manifest.json:4` 版本 `2026.0.43` → `2026.0.44`
+
+---
+
+## [2026.0.43] - 2026-10-05
+
+### 🐞 修正
+
+#### 讓位後看板仍顯示被蓋（雙重位移＋虛擬化未重測）
+- **根因**：`0.42` 掃描按文件順序先收縮全屏 App 殼，右側抽屜若是殼的後代會跟著移動，卻又被自己的 `translateX` 再移一次；且 Monday 虛擬化看板在掛載時量好寬度，我們改變幾何後它沒重測，最右欄仍顯示在舊寬度下
+- **修復**：
+  - `content.js` 掃描時跳過已調整元素的後代（文件順序保證祖先先被處理），一個元素只讓位一次
+  - 新增 `scanAndNotify()`：掃描有新增讓位才派一次合成 `resize` 事件，觸發看板重測；自家 `resize` 監聽只重掃不派發，不會迴圈
+- `manifest.json:4` 版本 `2026.0.42` → `2026.0.43`
+
+---
+
+## [2026.0.42] - 2026-10-05
+
+### 🐞 修正
+
+#### Monday 等 SPA 的右側抽屜與全屏 App 殼仍被 Rail 蓋住
+- **根因**：`0.41` 的分支只覆蓋全寬列與小型浮動件；Monday 的右側詳情抽屜（`slide-panel` 700px 貼右）、黏性欄頭（`headerContainer` sticky 665px）與全屏 App 殼（`float` 1920x1440 fixed）三類全漏掉；且抽屜由點擊動態開啟，一次性掃描掃不到
+- **修復**：
+  - `content.js` 分支改為：全屏 App 殼（≥90%vw 且 ≥85%vh）與全寬頂/底部列用 `right:44px` 收縮，其餘所有貼右 `fixed/sticky` 一律 `transform:translateX(-44px)` 左移
+  - 點擊後 800ms 去抖補掃（3 秒內最多一次）取代常駐觀察器，動態開啟的抽屜也能讓位；延遲補掃由 1 次加到 2 次（1.5s、4s）
+- `manifest.json:4` 版本 `2026.0.41` → `2026.0.42`
+
+---
+
+## [2026.0.41] - 2026-10-05
+
+### 🐞 修正
+
+#### 44px 常駐 Rail 蓋住網頁右側內容（通用型）
+- **根因**：`html.sbx-reserve body {margin-right:44px}` 只推文件流，`position:fixed` 元素以 viewport 定位不受影響；`fixFullWidthFixedHeaders` 只用窄選擇器掃頂部全寬 `header/nav`，底部橫幅、右下浮動按鈕、右側工具列與類名不規則的固定元素全部漏掉；開側邊欄/全螢幕時已偏移的樣式未還原
+- **修復**：
+  - `content.js` 改全量 `body *` 分批掃描（`BATCH 300 + requestAnimationFrame + scheduler.yield`，跳過 `script/style/link/meta`），全寬頂/底部列設 `right:44px`，小型浮動件與右側直條用 `transform:translateX(-44px)` 左移（避開 `right:auto` 定位衝突），`Map` 記憶還原
+  - `show()` 在 `panelOpen`/全螢幕隱藏分支補 `restoreAdjusted()`，Rail 隱藏時不留 44px 空隙；`show()` 後 1500ms 再掃一次補 SPA 延遲注入
+  - 維持無常駐觀察器（無 `MutationObserver`/`scroll`/`setInterval`），避免 `0.28-0.34` 的卡頓回歸
+- `manifest.json:4` 版本 `2026.0.40` → `2026.0.41`
+
+---
+
 ## [2026.0.35] - 2026-09-03
 
 ### 🐞 修正

@@ -5,7 +5,7 @@
     "action": { "type": "block" },
     "condition": {
       "urlFilter": "||doubleclick.net",
-      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "other", "sub_frame"]
+      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "sub_frame", "other", "ping"]
     }
   },
   {
@@ -14,7 +14,7 @@
     "action": { "type": "block" },
     "condition": {
       "urlFilter": "||googleadservices.com",
-      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "other", "sub_frame"]
+      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "sub_frame", "other", "ping"]
     }
   },
   {
@@ -23,7 +23,7 @@
     "action": { "type": "block" },
     "condition": {
       "urlFilter": "||googlesyndication.com",
-      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "other", "sub_frame"]
+      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "sub_frame", "other", "ping"]
     }
   },
   {
@@ -32,7 +32,16 @@
     "action": { "type": "block" },
     "condition": {
       "urlFilter": "||googletagmanager.com",
-      "resourceTypes": ["script", "xmlhttprequest", "other"]
+      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "sub_frame", "other", "ping"]
+    }
+  },
+  {
+    "id": 106,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||youtube.com/pagead/*",
+      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "sub_frame", "other", "ping"]
     }
   },
   {
@@ -40,8 +49,8 @@
     "priority": 1,
     "action": { "type": "block" },
     "condition": {
-      "urlFilter": "google.com/pagead",
-      "resourceTypes": ["script", "image", "xmlhttprequest", "sub_frame", "other"]
+      "urlFilter": "||google.com/pagead/*",
+      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "sub_frame", "other", "ping"]
     }
   },
   {
@@ -50,7 +59,43 @@
     "action": { "type": "block" },
     "condition": {
       "urlFilter": "||google-analytics.com",
-      "resourceTypes": ["script", "xmlhttprequest", "image", "other"]
+      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "sub_frame", "other", "ping"]
+    }
+  },
+  {
+    "id": 112,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||googleads.g.doubleclick.net",
+      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "sub_frame", "other", "ping"]
+    }
+  },
+  {
+    "id": 113,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||static.doubleclick.net",
+      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "sub_frame", "other", "ping"]
+    }
+  },
+  {
+    "id": 115,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||adservice.google.com",
+      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "sub_frame", "other", "ping"]
+    }
+  },
+  {
+    "id": 116,
+    "priority": 1,
+    "action": { "type": "block" },
+    "condition": {
+      "urlFilter": "||youtube-nocookie.com/pagead/*",
+      "resourceTypes": ["script", "image", "xmlhttprequest", "media", "sub_frame", "other", "ping"]
     }
   }
 ]

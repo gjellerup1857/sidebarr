@@ -1,5 +1,5 @@
 (() => {
-  if (window.top !== window) return;
+  if (window.top !== window.self) return;
   if (document.getElementById('sbx-rail-root')) return;
 
   const DEFAULT_FAVICON = 'data:image/svg+xml,' + encodeURIComponent(
@@ -161,6 +161,7 @@
       root.classList.add('sbx-hidden');
       document.documentElement.classList.add('sbx-fullscreen-active');
       document.documentElement.classList.remove('sbx-reserve');
+      if (typeof restoreAdjusted === 'function') restoreAdjusted();
       return;
     }
     document.documentElement.classList.remove('sbx-fullscreen-active');
@@ -168,58 +169,125 @@
     if (panelOpen) {
       root.classList.remove('sbx-enter');
       root.classList.add('sbx-hidden');
+      root.style.setProperty('display', 'none', 'important');
       document.documentElement.classList.remove('sbx-reserve');
+      if (typeof restoreAdjusted === 'function') restoreAdjusted();
     } else {
+      root.style.removeProperty('display');
       root.classList.add('sbx-enter');
       root.classList.remove('sbx-hidden');
       document.documentElement.classList.add('sbx-reserve');
-      // 一次性修正固定全寬頭部（僅可見分頁空閒時），無常駐觀察器
+      // 一次性修正貼右固定元素（僅可見分頁空閒時），無常駐觀察器
       if (document.visibilityState !== 'visible') return;
       if ('requestIdleCallback' in window) {
-        requestIdleCallback(() => fixFullWidthFixedHeaders(), { timeout: 1200 });
+        requestIdleCallback(() => scanAndNotify(), { timeout: 1200 });
       } else {
-        setTimeout(() => fixFullWidthFixedHeaders(), 300);
+        setTimeout(() => scanAndNotify(), 300);
       }
+      // SPA 延遲注入的固定元素補救（僅兩次，無常駐觀察器）
+      setTimeout(() => {
+        if (!panelOpen && !isFullscreenHidden && document.visibilityState === 'visible') scanAndNotify();
+      }, 1500);
+      setTimeout(() => {
+        if (!panelOpen && !isFullscreenHidden && document.visibilityState === 'visible') scanAndNotify();
+      }, 4000);
     }
   }
 
-  // --- 修正 fixed/sticky 全寬頂部導航避免被面板遮擋（極輕量、一次性、無常駐觀察器）---
+  // 貼右 fixed/sticky 元素讓位 44px Rail：全寬列改 right，小浮件改 transform（無常駐觀察器，保效能）
   const fixedAdjusted = new Map();
+  const floatAdjusted = new Map();
 
-  function fixFullWidthFixedHeaders() {
+  function restoreAdjusted() {
+    fixedAdjusted.forEach((original, el) => {
+      try {
+        if (!el.isConnected) return;
+        if (original) el.style.setProperty('right', original);
+        else el.style.removeProperty('right');
+      } catch (e) {}
+    });
+    fixedAdjusted.clear();
+    floatAdjusted.forEach((original, el) => {
+      try {
+        if (!el.isConnected) return;
+        if (original) el.style.setProperty('transform', original);
+        else el.style.removeProperty('transform');
+      } catch (e) {}
+    });
+    floatAdjusted.clear();
+  }
+
+  async function fixFullWidthFixedHeaders() {
     if (panelOpen || isFullscreenHidden) {
-      fixedAdjusted.forEach((original, el) => {
-        try {
-          if (original) el.style.setProperty('right', original);
-          else el.style.removeProperty('right');
-        } catch (e) {}
-      });
-      fixedAdjusted.clear();
+      restoreAdjusted();
       return;
     }
     try {
-      const selector = 'header, nav, [role="banner"], [class*="fixed"], [class*="sticky"], [class*="navbar"], [class*="toolbar"], [style*="fixed"], [style*="sticky"]';
-      const nodes = document.querySelectorAll(selector);
-      for (const el of nodes) {
-        if (el.id === 'sbx-rail-root' || (el.closest && el.closest('#sbx-rail-root'))) continue;
-        if (fixedAdjusted.has(el)) continue;
-        const s = getComputedStyle(el);
-        if (s.position !== 'fixed' && s.position !== 'sticky') continue;
-        if (s.display === 'none' || s.visibility === 'hidden') continue;
-        const r = el.getBoundingClientRect();
-        if (r.width < window.innerWidth * 0.5) continue;
-        if (r.right < 0) continue;
-        if (Math.abs(r.right - window.innerWidth) > 5) continue;
-        if (r.height > window.innerHeight * 0.6) continue;
-        if (r.top > window.innerHeight * 0.3) continue;
-        const original = el.style.getPropertyValue('right');
-        fixedAdjusted.set(el, original || '');
-        el.style.setProperty('right', '44px', 'important');
+      const all = document.body ? document.body.getElementsByTagName('*') : [];
+      const vw = window.innerWidth;
+      const vh = window.innerHeight;
+      const BATCH = 300;
+      for (let i = 0; i < all.length; i += BATCH) {
+        await new Promise((r) => requestAnimationFrame(() => {
+          const end = Math.min(i + BATCH, all.length);
+          for (let j = i; j < end; j++) {
+            const el = all[j];
+            try {
+              if (!el.isConnected) continue;
+              const tag = el.tagName;
+              if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'LINK' || tag === 'META' || tag === 'NOSCRIPT' || tag === 'TEMPLATE') continue;
+              if (el.id === 'sbx-rail-root' || (el.closest && el.closest('#sbx-rail-root'))) continue;
+              if (fixedAdjusted.has(el) || floatAdjusted.has(el)) continue;
+              let ap = el.parentElement;
+              let insideAdjusted = false;
+              while (ap) {
+                if (fixedAdjusted.has(ap) || floatAdjusted.has(ap)) { insideAdjusted = true; break; }
+                ap = ap.parentElement;
+              }
+              if (insideAdjusted) continue;
+              const s = getComputedStyle(el);
+              if (s.position !== 'fixed' && s.position !== 'sticky') continue;
+              if (s.display === 'none' || s.visibility === 'hidden') continue;
+              const rect = el.getBoundingClientRect();
+              if (rect.width <= 0 || rect.height <= 0 || rect.right < 0) continue;
+              const gap = vw - rect.right;
+              if (gap < -5 || gap > 60) continue;
+              const isFullWidth = rect.width >= vw * 0.5;
+              const isTopBar = rect.top < vh * 0.35 && rect.height < vh * 0.6;
+              const isBottomBar = (vh - rect.bottom) < vh * 0.35 && rect.height < vh * 0.5;
+              const isAppShell = rect.width >= vw * 0.9 && rect.height >= vh * 0.85 && gap <= 5;
+              if (isAppShell || (isFullWidth && (isTopBar || isBottomBar))) {
+                const original = el.style.getPropertyValue('right');
+                fixedAdjusted.set(el, original || '');
+                el.style.setProperty('right', '44px', 'important');
+              } else {
+                const originalT = el.style.getPropertyValue('transform');
+                floatAdjusted.set(el, originalT || '');
+                const base = originalT && originalT !== 'none' ? originalT + ' ' : '';
+                el.style.setProperty('transform', base + 'translateX(-44px)', 'important');
+              }
+            } catch (e) {}
+          }
+          r();
+        }));
+        if (globalThis.scheduler?.yield) await scheduler.yield();
+        if (panelOpen || isFullscreenHidden) { restoreAdjusted(); return; }
       }
     } catch (e) {}
   }
 
+  // 掃描後若有新增讓位，主動派 resize 讓虛擬化看板重測寬度（自家 resize 監聽只重掃不派發，不會迴圈）
+  async function scanAndNotify() {
+    if (panelOpen || isFullscreenHidden || document.visibilityState !== 'visible') return;
+    const before = fixedAdjusted.size + floatAdjusted.size;
+    await fixFullWidthFixedHeaders();
+    if (fixedAdjusted.size + floatAdjusted.size > before) {
+      try { window.dispatchEvent(new Event('resize')); } catch (e) {}
+    }
+  }
   let fixedResizeTimer = null;
+  let clickScanTimer = null;
+  let lastScanAt = 0;
   function setupFixedHeaderWatcher() {
     if (fixedResizeTimer === null) {
       fixedResizeTimer = 0;
@@ -232,6 +300,41 @@
         if (panelOpen || isFullscreenHidden || document.visibilityState !== 'visible') return;
         setTimeout(() => fixFullWidthFixedHeaders(), 600);
       });
+      // 點擊後延遲補掃：右側抽屜多由點擊動態開啟，一次去抖掃描取代常駐觀察器
+      document.addEventListener('click', () => {
+        if (panelOpen || isFullscreenHidden || document.visibilityState !== 'visible') return;
+        if (Date.now() - lastScanAt < 3000) return;
+        clearTimeout(clickScanTimer);
+        clickScanTimer = setTimeout(() => {
+          lastScanAt = Date.now();
+          scanAndNotify();
+        }, 800);
+      }, { passive: true });
+      // 看門狗：SPA 重渲染會洗掉行內修正，每 2 秒只複查已讓位表並補回（不掃全頁，比觀察器便宜）
+      setInterval(() => {
+        if (panelOpen || isFullscreenHidden || document.visibilityState !== 'visible') return;
+        if (fixedAdjusted.size === 0 && floatAdjusted.size === 0) return;
+        try {
+          fixedAdjusted.forEach((original, el) => {
+            try {
+              if (!el.isConnected) { fixedAdjusted.delete(el); return; }
+              if (el.style.getPropertyValue('right') !== '44px') {
+                el.style.setProperty('right', '44px', 'important');
+              }
+            } catch (e) {}
+          });
+          floatAdjusted.forEach((original, el) => {
+            try {
+              if (!el.isConnected) { floatAdjusted.delete(el); return; }
+              const t = el.style.getPropertyValue('transform') || '';
+              if (t.indexOf('translateX(-44px)') === -1) {
+                const base = original && original !== 'none' ? original + ' ' : '';
+                el.style.setProperty('transform', base + 'translateX(-44px)', 'important');
+              }
+            } catch (e) {}
+          });
+        } catch (e) {}
+      }, 2000);
     }
   }
 
@@ -710,10 +813,21 @@
 
   try {
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
-      if (msg && msg.type === 'showRail') {
+      if (!msg) return;
+      if (msg.type === 'showRail') {
         panelOpen = false;
         isFullscreenHidden = false;
         if (railButtons.size === 0 && sites.length > 0) renderRail();
+        show();
+        sendResponse({ ok: true });
+        return true;
+      } else if (msg.type === 'hideRail') {
+        panelOpen = true;
+        show();
+        sendResponse({ ok: true });
+        return true;
+      } else if (msg.type === 'panelStateChanged') {
+        panelOpen = !!msg.panelOpen;
         show();
         sendResponse({ ok: true });
         return true;
@@ -766,6 +880,14 @@
       customTextColor = res.customTextColor || '';
       panelOpen = !!res.panelOpen;
       shortcut = res.shortcut || '';
+    } catch (e) {}
+    try {
+      chrome.runtime.sendMessage({ type: 'getPanelState' }).then((res) => {
+        if (res && typeof res.panelOpen === 'boolean') {
+          panelOpen = res.panelOpen;
+          show();
+        }
+      }).catch(() => {});
     } catch (e) {}
     renderThemeOptions();
     applyTheme();

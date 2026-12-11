@@ -7,19 +7,86 @@ resetPanelBehavior();
 chrome.runtime.onInstalled.addListener(resetPanelBehavior);
 chrome.runtime.onStartup.addListener(resetPanelBehavior);
 
+let openSidepanels = 0;
+const activeSidepanelWindows = new Set();
+
+async function broadcastPanelState(isOpen, targetWindowId = null) {
+  if (targetWindowId != null) {
+    if (isOpen) activeSidepanelWindows.add(targetWindowId);
+    else activeSidepanelWindows.delete(targetWindowId);
+  } else if (!isOpen) {
+    activeSidepanelWindows.clear();
+  }
+
+  try {
+    await chrome.storage.local.set({ panelOpen: activeSidepanelWindows.size > 0 });
+  } catch (e) {}
+
+  try {
+    const query = targetWindowId != null ? { windowId: targetWindowId } : {};
+    const tabs = await chrome.tabs.query(query);
+    const msgType = isOpen ? 'hideRail' : 'showRail';
+    const promises = [];
+    for (let i = 0; i < tabs.length; i++) {
+      const tabId = tabs[i].id;
+      if (tabId != null) {
+        promises.push(
+          chrome.tabs.sendMessage(tabId, { type: 'panelStateChanged', panelOpen: isOpen }).catch(() => {}),
+          chrome.tabs.sendMessage(tabId, { type: msgType }).catch(() => {})
+        );
+      }
+    }
+    if (promises.length > 0) {
+      await Promise.allSettled(promises);
+    }
+  } catch (e) {}
+}
+
 try {
-  chrome.sidePanel.onOpened.addListener(async (info) => {
-    try { await chrome.storage.local.set({ panelOpen: true }); } catch (e) {}
-  });
+  if (typeof chrome !== 'undefined' && chrome.runtime && chrome.runtime.onConnect) {
+    chrome.runtime.onConnect.addListener((port) => {
+      if (port.name === 'sbx-sidepanel') {
+        openSidepanels++;
+        let connectedWinId = null;
+        resolveFocusedWindowId().then((wid) => {
+          connectedWinId = wid;
+          broadcastPanelState(true, wid);
+        });
+
+        port.onDisconnect.addListener(async () => {
+          openSidepanels = Math.max(0, openSidepanels - 1);
+          if (connectedWinId != null) {
+            activeSidepanelWindows.delete(connectedWinId);
+          }
+          await broadcastPanelState(false, connectedWinId);
+          const windowId = connectedWinId || await resolveFocusedWindowId();
+          await ensurePageRail(windowId);
+          if (openSidepanels === 0) {
+            activeSidepanelWindows.clear();
+          }
+        });
+      }
+    });
+  }
 } catch (e) {}
 
 try {
-  chrome.sidePanel.onClosed.addListener(async (info) => {
-    try {
-      await chrome.storage.local.set({ panelOpen: false });
-      await ensurePageRail(info && info.windowId);
-    } catch (e) {}
-  });
+  if (chrome.sidePanel && chrome.sidePanel.onOpened) {
+    chrome.sidePanel.onOpened.addListener(async (info) => {
+      try { await broadcastPanelState(true); } catch (e) {}
+    });
+  }
+} catch (e) {}
+
+try {
+  if (chrome.sidePanel && chrome.sidePanel.onClosed) {
+    chrome.sidePanel.onClosed.addListener(async (info) => {
+      try {
+        await broadcastPanelState(false);
+        await ensurePageRail(info && info.windowId);
+      } catch (e) {}
+    });
+  }
 } catch (e) {}
 
 // 處理 DeepSeek 等站點的 Google OAuth 在側邊欄 iframe 內的 404 問題
@@ -117,6 +184,7 @@ async function handleToggle(windowId) {
   if (windowId != null) {
     await chrome.sidePanel.open({ windowId }).catch(() => {});
   }
+  await broadcastPanelState(true);
   return { ok: true };
 }
 
@@ -139,8 +207,15 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       } else if (message.type === 'togglePanel') {
         const windowId = await resolveWindowId(message.windowId, sender);
         sendResponse(await handleToggle(windowId));
+      } else if (message.type === 'getPanelState') {
+        const senderWinId = sender && sender.tab ? sender.tab.windowId : null;
+        const isWinOpen = senderWinId != null ? activeSidepanelWindows.has(senderWinId) : (activeSidepanelWindows.size > 0);
+        sendResponse({ panelOpen: isWinOpen });
       } else if (message.type === 'getShortcutInfo') {
         sendResponse(await getShortcutInfo());
+      } else if (message.type === 'openSettings') {
+        const windowId = await resolveWindowId(message.windowId, sender);
+        sendResponse(await openSettings(windowId));
       } else if (message.type === 'openShortcutsPage') {
         await chrome.tabs.create({ url: 'chrome://extensions/shortcuts' }).catch(() => {});
         sendResponse({ ok: true });
@@ -168,6 +243,7 @@ async function openPanelThen(fn, sender) {
   if (winId != null) {
     try { await chrome.sidePanel.open({ windowId: winId }); } catch (e) {}
   }
+  await broadcastPanelState(true);
   return fn();
 }
 
@@ -177,6 +253,7 @@ async function openSite(siteId, url) {
       addDynamicRule(url);
     }
     await chrome.storage.local.set({ activeSiteId: siteId });
+    await broadcastPanelState(true);
     return { opened: true };
   } catch (e) {
     return { opened: false, error: e && e.message ? e.message : String(e) };
@@ -195,18 +272,19 @@ async function resolveWindowId(explicit, sender) {
 }
 
 async function closePanel(windowId) {
-  let closed = false;
-  try {
-    if (windowId != null) {
-      await chrome.sidePanel.close({ windowId });
-    }
-    closed = true;
-  } catch (e) {}
-  await chrome.storage.local.set({ panelOpen: false });
-  if (!closed) {
-    await ensurePageRail(windowId);
+  if (windowId != null) {
+    activeSidepanelWindows.delete(windowId);
+  } else {
+    activeSidepanelWindows.clear();
   }
-  return { closed };
+  openSidepanels = Math.max(0, openSidepanels - 1);
+
+  try {
+    await chrome.runtime.sendMessage({ type: 'closeSidePanel', windowId });
+  } catch (e) {}
+  await broadcastPanelState(false, windowId);
+  await ensurePageRail(windowId);
+  return { ok: true };
 }
 
 async function handleFullscreenEnter(sender) {
@@ -310,18 +388,23 @@ async function handleCopyText(text, sender) {
 
 async function ensurePageRail(windowId) {
   try {
-    await chrome.storage.local.set({ panelOpen: false }).catch(() => {});
-    const query = windowId != null ? { active: true, windowId } : { active: true, lastFocusedWindow: true };
+    await chrome.storage.local.set({ panelOpen: activeSidepanelWindows.size > 0 }).catch(() => {});
+    const query = windowId != null ? { windowId } : {};
     let tabs = [];
     try { tabs = await chrome.tabs.query(query); } catch (e) { tabs = []; }
-    const tab = tabs[0];
-    if (!tab || !tab.id || !tab.url || !/^https?:/.test(tab.url)) return;
-    if (/^chrome-extension:/.test(tab.url)) return;
-    try {
-      await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
-      await chrome.scripting.insertCSS({ target: { tabId: tab.id }, files: ['content.css'] });
-    } catch (e) {}
-    try { await chrome.tabs.sendMessage(tab.id, { type: 'showRail' }); } catch (e) {}
+    const promises = [];
+    for (let i = 0; i < tabs.length; i++) {
+      const tab = tabs[i];
+      if (!tab || !tab.id || !tab.url || !/^https?:/.test(tab.url)) continue;
+      if (/^chrome-extension:/.test(tab.url)) continue;
+      promises.push(
+        chrome.tabs.sendMessage(tab.id, { type: 'panelStateChanged', panelOpen: false }).catch(() => {}),
+        chrome.tabs.sendMessage(tab.id, { type: 'showRail' }).catch(() => {})
+      );
+    }
+    if (promises.length > 0) {
+      await Promise.allSettled(promises);
+    }
   } catch (e) {}
 }
 
@@ -329,6 +412,21 @@ async function expandGoogle() {
   try {
     addDynamicRule(GOOGLE_URL);
     await chrome.storage.local.set({ activeSiteId: 'google' });
+    await broadcastPanelState(true);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e && e.message ? e.message : String(e) };
+  }
+}
+
+async function openSettings(windowId) {
+  try {
+    if (windowId != null) {
+      await chrome.sidePanel.open({ windowId }).catch(() => {});
+    }
+    await broadcastPanelState(true);
+    await chrome.storage.session.set({ pendingOpenSettings: true }).catch(() => {});
+    await chrome.runtime.sendMessage({ type: 'openSettings' }).catch(() => {});
     return { ok: true };
   } catch (e) {
     return { ok: false, error: e && e.message ? e.message : String(e) };
@@ -422,7 +520,8 @@ async function addDynamicRule(url) {
       },
       condition: {
         urlFilter: `||${hostname}`,
-        resourceTypes: ['sub_frame']
+        resourceTypes: ['sub_frame'],
+        initiatorDomains: [chrome.runtime.id]
       }
     };
     await chrome.declarativeNetRequest.updateDynamicRules({

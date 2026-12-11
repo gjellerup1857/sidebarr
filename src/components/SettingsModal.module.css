@@ -1,0 +1,191 @@
+.settings {
+  position: absolute;
+  bottom: 50px;
+  right: 50px;
+  width: 230px;
+  background-color: var(--sb-bg, #f2f3f5);
+  color: var(--sb-text, #202124);
+  border: 1px solid var(--sb-border, rgba(0, 0, 0, 0.18));
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 2147483646;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 13px;
+  user-select: none;
+  box-sizing: border-box;
+}
+
+.sTitle {
+  font-weight: 600;
+  font-size: 12px;
+  opacity: 0.8;
+  letter-spacing: 0.3px;
+}
+
+.optRow {
+  display: flex;
+  background-color: var(--sb-hover, rgba(0, 0, 0, 0.06));
+  padding: 3px;
+  border-radius: 8px;
+  gap: 2px;
+}
+
+.optBtn {
+  flex: 1;
+  border: none;
+  background: transparent;
+  color: inherit;
+  padding: 5px 0;
+  font-size: 12px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.optBtn:hover {
+  background-color: var(--sb-hover, rgba(0, 0, 0, 0.08));
+}
+
+.optBtn.active {
+  background-color: var(--sb-bg, #fff);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+  font-weight: 600;
+}
+
+.customLabel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  transition: background-color 0.15s ease;
+}
+
+.customLabel:hover {
+  background-color: var(--sb-hover, rgba(0, 0, 0, 0.05));
+}
+
+.colorInput {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border: 1px solid var(--sb-border, rgba(0, 0, 0, 0.2));
+  border-radius: 50%;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  outline: none;
+}
+
+.colorInput::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.colorInput::-webkit-color-swatch {
+  border: none;
+  border-radius: 50%;
+}
+
+.resetBtn {
+  border: none;
+  background: transparent;
+  color: var(--sb-accent, #1a73e8);
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+  padding: 0 6px;
+}
+
+.resetBtn:hover {
+  text-decoration: underline;
+}
+
+.shortcutRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.shortcutInput {
+  flex: 1;
+  background-color: var(--sb-hover, rgba(0, 0, 0, 0.06));
+  border: 1px solid var(--sb-border, rgba(0, 0, 0, 0.15));
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 12px;
+  font-family: inherit;
+  color: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.shortcutInput.unset {
+  opacity: 0.6;
+}
+
+.shortcutInput.recording {
+  border-color: #1a73e8;
+  background-color: rgba(26, 115, 232, 0.1);
+  color: #1a73e8;
+  animation: pulse 1s infinite alternate;
+}
+
+@keyframes pulse {
+  0% { opacity: 0.7; }
+  100% { opacity: 1; }
+}
+
+.shortcutClear {
+  border: none;
+  background: var(--sb-hover, rgba(0, 0, 0, 0.08));
+  color: inherit;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+}
+
+.shortcutClear:hover {
+  background: rgba(234, 67, 53, 0.15);
+  color: #ea4335;
+}
+
+.hint {
+  font-size: 10.5px;
+  opacity: 0.65;
+  line-height: 1.35;
+}
+
+.error {
+  font-size: 11px;
+  color: #ea4335;
+  line-height: 1.35;
+}
+
+.shortcutLink {
+  border: none;
+  background: transparent;
+  color: var(--sb-accent, #1a73e8);
+  font-size: 11px;
+  cursor: pointer;
+  text-align: left;
+  padding: 0;
+  margin-top: 2px;
+}
+
+.shortcutLink:hover {
+  text-decoration: underline;
+}

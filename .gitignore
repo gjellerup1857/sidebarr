@@ -5,3 +5,10 @@ _metadata/
 skills-lock.json
 crawler-app/
 .omo/
+node_modules/
+dist/
+.agents.bak/
+rules/
+workflows/
+.vscode/
+.codegraph
